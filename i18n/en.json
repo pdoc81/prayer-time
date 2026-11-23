@@ -1,0 +1,17 @@
+{
+  "title": "Waktu Solat",
+  "fajr": "Subuh",
+  "syuruk": "Syuruk",
+  "dhuhr": "Zohor",
+  "asr": "Asar",
+  "maghrib": "Maghrib",
+  "isha": "Isyak",
+  "in": "in %1",
+  "loading": "Loading times…",
+  "failed": "Could not load times for zone %1",
+  "stopAzan": "Stop azan",
+  "testAzan": "Test azan",
+  "notifyTitle": "Waktu %1",
+  "notifyBody": "%1 · zone %2",
+  "hint": "Right-click the bar to stop the azan · times from JAKIM e-Solat, zone %1"
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "pdoc81.waktu-solat",
+  "name": "Waktu Solat",
+  "version": "1.0.0",
+  "author": "pdoc81",
+  "license": "MIT",
+  "description": "Malaysian prayer times from JAKIM e-Solat in the bar, with the azan at each prayer.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Waktu Solat",
+    "description": "Shows the next prayer and plays the azan at Subuh, Zohor, Asar, Maghrib and Isyak.",
+    "category": "Info",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd",
+    "defaults": { "zone": "WLY01", "azan": true },
+    "schema": [
+      { "key": "zone", "type": "string", "label": "JAKIM zone code (e.g. WLY01 Kuala Lumpur, SGR01, JHR02)", "defaultValue": "WLY01" },
+      { "key": "azan", "type": "boolean", "label": "Play the azan at each prayer time", "defaultValue": true }
+    ]
+  }
+}

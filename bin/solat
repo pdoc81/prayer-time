@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Waktu Solat helper for the Omarchy bar plugin.
+#   solat times ZONE   print this month's JAKIM e-Solat times as JSON (cached per month)
+#   solat azan         play the azan (downloads a CC0 recording on first use)
+#   solat stop         stop the azan
+#   solat playing      exit 0 while the azan plays
+set -euo pipefail
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/waktu-solat"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/waktu-solat"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/waktu-solat"
+mkdir -p "$cache" "$data" "$state"
+pidfile="$state/azan.pid"
+# "Beautiful adhan" from Wikimedia Commons, CC0. Replace $data/azan.* with your own recording to change it.
+azan_url="https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg"
+
+fetch_month() {  # zone year month -> file
+  local tmp="$cache/.$1.tmp"
+  curl -fsS -m 20 --max-filesize 300000 -A "omarchy-waktu-solat" -o "$tmp" \
+    "https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=month&zone=$1"
+  # Keep only well-formed data for the requested month.
+  jq -e --arg m "$(date +%b-%Y)" '.prayerTime | length > 27 and (.[0].date | endswith($m))' "$tmp" >/dev/null
+  mv "$tmp" "$2"
+}
+
+case "${1:-}" in
+  times)
+    zone="${2:-}"
+    [[ $zone =~ ^[A-Z]{3}[0-9]{2}$ ]] || { echo "bad zone" >&2; exit 2; }
+    f="$cache/$zone-$(date +%Y-%m).json"
+    [[ -s $f ]] || fetch_month "$zone" "$f"
+    jq -c '[.prayerTime[] | {date, hijri, fajr, syuruk, dhuhr, asr, maghrib, isha}]' "$f"
+    ;;
+  azan)
+    file=$(ls "$data"/azan.* 2>/dev/null | head -1 || true)
+    if [[ -z $file ]]; then
+      file="$data/azan.ogg"
+      curl -fsS -m 60 --max-filesize 20000000 -A "omarchy-waktu-solat" -o "$file.tmp" "$azan_url"
+      mv "$file.tmp" "$file"
+    fi
+    "$0" stop || true
+    setsid mpv --no-video --really-quiet --title=azan "$file" >/dev/null 2>&1 &
+    echo $! > "$pidfile"
+    ;;
+  stop)
+    [[ -s $pidfile ]] && kill "$(cat "$pidfile")" 2>/dev/null || true
+    rm -f "$pidfile"
+    ;;
+  playing)
+    [[ -s $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null
+    ;;
+  *) echo "usage: solat times ZONE | azan | stop | playing" >&2; exit 2 ;;
+esac

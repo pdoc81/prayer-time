@@ -1,0 +1,11 @@
+{
+  "title": "Waktu Solat",
+  "in": "dalam %1",
+  "loading": "Memuatkan waktu…",
+  "failed": "Gagal memuatkan waktu untuk zon %1",
+  "stopAzan": "Hentikan azan",
+  "testAzan": "Uji azan",
+  "notifyTitle": "Waktu %1",
+  "notifyBody": "%1 · zon %2",
+  "hint": "Klik kanan pada bar untuk hentikan azan · waktu dari JAKIM e-Solat, zon %1"
+}
