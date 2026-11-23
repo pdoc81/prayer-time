@@ -34,7 +34,9 @@ pause_radio() {
   "$radio" stop
   systemctl --user stop waktu-solat-radio.timer 2>/dev/null || true
   # Resume only if the radio is still off, so a station picked meanwhile wins.
+  # KillMode=process: let the radio's detached mpv outlive this one-shot unit.
   systemd-run --user --quiet --collect --unit=waktu-solat-radio --on-active=15m \
+    --property=KillMode=process --timer-property=AccuracySec=1s \
     bash -c '"$1" status | grep -qx playing=0 && exec "$1" play "$2"' _ "$radio" "$station"
 }
 
