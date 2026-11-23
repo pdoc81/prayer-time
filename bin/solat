@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Waktu Solat helper for the Omarchy bar plugin.
 #   solat times ZONE   print this month's JAKIM e-Solat times as JSON (cached per month)
-#   solat azan [--pause-radio]  play the azan (downloads a CC0 recording on first use);
-#                      --pause-radio stops Radio Malaysia and resumes it 15 minutes later
+#   solat azan         play the azan (downloads a CC0 recording on first use); stops
+#                      Radio Malaysia and resumes it 1 minute after the azan stops
 #   solat stop         stop the azan
 #   solat playing      exit 0 while the azan plays
 set -euo pipefail
@@ -24,20 +24,27 @@ fetch_month() {  # zone year month -> file
   mv "$tmp" "$2"
 }
 
-pause_radio() {
-  local radio="$HOME/.config/omarchy/plugins/pdoc81.radio-malaysia/bin/radio" status station
+radio="${WAKTU_SOLAT_RADIO:-$HOME/.config/omarchy/plugins/pdoc81.radio-malaysia/bin/radio}"
+paused="$state/radio-paused"
+
+pause_radio() {  # remember the station; a file left by an earlier azan is kept
+  local status station
   [[ -x $radio ]] || return 0
   status=$("$radio" status)
   grep -qx 'playing=1' <<<"$status" || return 0
   station=$(sed -n 's/^station=//p' <<<"$status")
   [[ $station =~ ^[a-z0-9]{1,32}$ ]] || return 0
   "$radio" stop
-  systemctl --user stop waktu-solat-radio.timer 2>/dev/null || true
-  # Resume only if the radio is still off, so a station picked meanwhile wins.
-  # KillMode=process: let the radio's detached mpv outlive this one-shot unit.
-  systemd-run --user --quiet --collect --unit=waktu-solat-radio --on-active=15m \
-    --property=KillMode=process --timer-property=AccuracySec=1s \
-    bash -c '"$1" status | grep -qx playing=0 && exec "$1" play "$2"' _ "$radio" "$station"
+  echo "$station" > "$paused"
+}
+
+resume_radio() {  # only if the radio is still off, so a station picked meanwhile wins
+  local station
+  [[ -s $paused && -x $radio ]] || return 0
+  station=$(<"$paused")
+  rm -f "$paused"
+  [[ $station =~ ^[a-z0-9]{1,32}$ ]] || return 0
+  "$radio" status | grep -qx 'playing=0' && "$radio" play "$station"
 }
 
 case "${1:-}" in
@@ -56,9 +63,16 @@ case "${1:-}" in
       mv "$file.tmp" "$file"
     fi
     "$0" stop || true
-    [[ ${2:-} == --pause-radio ]] && { pause_radio || true; }
-    setsid mpv --no-video --really-quiet --title=azan "$file" >/dev/null 2>&1 &
+    pause_radio || true
+    setsid "$0" _play "$file" >/dev/null 2>&1 &
+    ;;
+  _play)  # internal: play the azan, then bring the radio back 1 minute after it stops
+    mpv --no-video --really-quiet --title=azan "$2" >/dev/null 2>&1 &
     echo $! > "$pidfile"
+    wait $! || true
+    sleep 60
+    "$0" playing && exit 0  # a newer azan is playing; it resumes the radio instead
+    resume_radio
     ;;
   stop)
     [[ -s $pidfile ]] && kill "$(cat "$pidfile")" 2>/dev/null || true
