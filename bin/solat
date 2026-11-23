@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Waktu Solat helper for the Omarchy bar plugin.
 #   solat times ZONE   print this month's JAKIM e-Solat times as JSON (cached per month)
-#   solat azan         play the azan (downloads a CC0 recording on first use)
+#   solat azan [--pause-radio]  play the azan (downloads a CC0 recording on first use);
+#                      --pause-radio stops Radio Malaysia and resumes it 15 minutes later
 #   solat stop         stop the azan
 #   solat playing      exit 0 while the azan plays
 set -euo pipefail
@@ -23,6 +24,20 @@ fetch_month() {  # zone year month -> file
   mv "$tmp" "$2"
 }
 
+pause_radio() {
+  local radio="$HOME/.config/omarchy/plugins/pdoc81.radio-malaysia/bin/radio" status station
+  [[ -x $radio ]] || return 0
+  status=$("$radio" status)
+  grep -qx 'playing=1' <<<"$status" || return 0
+  station=$(sed -n 's/^station=//p' <<<"$status")
+  [[ $station =~ ^[a-z0-9]{1,32}$ ]] || return 0
+  "$radio" stop
+  systemctl --user stop waktu-solat-radio.timer 2>/dev/null || true
+  # Resume only if the radio is still off, so a station picked meanwhile wins.
+  systemd-run --user --quiet --collect --unit=waktu-solat-radio --on-active=15m \
+    bash -c '"$1" status | grep -qx playing=0 && exec "$1" play "$2"' _ "$radio" "$station"
+}
+
 case "${1:-}" in
   times)
     zone="${2:-}"
@@ -39,6 +54,7 @@ case "${1:-}" in
       mv "$file.tmp" "$file"
     fi
     "$0" stop || true
+    [[ ${2:-} == --pause-radio ]] && { pause_radio || true; }
     setsid mpv --no-video --really-quiet --title=azan "$file" >/dev/null 2>&1 &
     echo $! > "$pidfile"
     ;;

@@ -97,9 +97,9 @@ Panel {
   function fire(id) {
     Quickshell.execDetached(["notify-send", "-a", "Waktu Solat", "-i", "appointment-soon",
       strings.t("notifyTitle").arg(strings.t(id)), strings.t("notifyBody").arg(hhmm(today[id])).arg(zone)])
-    playAzan()
+    playAzan(true)
   }
-  function playAzan() { root.azanPlaying = true; Quickshell.execDetached([script, "azan"]) }
+  function playAzan(pauseRadio) { root.azanPlaying = true; Quickshell.execDetached([script, "azan"].concat(pauseRadio === true ? ["--pause-radio"] : [])) }
   function stopAzan() { root.azanPlaying = false; Quickshell.execDetached([script, "stop"]) }
 
   IpcHandler {
