@@ -2,7 +2,8 @@
 # Waktu Solat helper for the Omarchy bar plugin.
 #   solat times ZONE   print this month's JAKIM e-Solat times as JSON (cached per month)
 #   solat azan         play the azan (downloads a CC0 recording on first use); stops
-#                      Radio Malaysia and resumes it 1 minute after the azan stops
+#                      Radio Malaysia and other media players (Chromium, Spotify...), resuming
+#                      them 1 minute after the azan stops
 #   solat stop         stop the azan
 #   solat playing      exit 0 while the azan plays
 set -euo pipefail
@@ -38,6 +39,27 @@ pause_radio() {  # remember the station; a file left by an earlier azan is kept
   echo "$station" > "$paused"
 }
 
+players_paused="$state/players-paused"
+
+pause_players() {  # other media players (browser, Spotify...); mpv is the azan or the radio
+  local n
+  command -v busctl >/dev/null || return 0
+  for n in $(busctl --user list --no-legend | awk '$1 ~ /^org\.mpris\.MediaPlayer2\./ && $1 !~ /\.mpv/ {print $1}'); do
+    [[ $(busctl --user get-property "$n" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null) == 's "Playing"' ]] || continue
+    busctl --user call "$n" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Pause 2>/dev/null && echo "$n" >> "$players_paused"
+  done
+}
+
+resume_players() {  # only players still paused, so one the user restarted or stopped is left alone
+  local n
+  [[ -s $players_paused ]] || return 0
+  sort -u "$players_paused" | while read -r n; do
+    [[ $(busctl --user get-property "$n" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null) == 's "Paused"' ]] &&
+      busctl --user call "$n" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Play 2>/dev/null
+  done
+  rm -f "$players_paused"
+}
+
 resume_radio() {  # only if the radio is still off, so a station picked meanwhile wins
   local station
   [[ -s $paused && -x $radio ]] || return 0
@@ -65,6 +87,7 @@ case "${1:-}" in
     fi
     "$0" stop || true
     pause_radio || true
+    pause_players || true
     setsid "$0" _play "$file" >/dev/null 2>&1 &
     ;;
   _play)  # internal: play the azan, then bring the radio back 1 minute after it stops
@@ -74,6 +97,7 @@ case "${1:-}" in
     sleep 60
     "$0" playing && exit 0  # a newer azan is playing; it resumes the radio instead
     resume_radio
+    resume_players
     ;;
   stop)
     [[ -s $pidfile ]] && kill "$(cat "$pidfile")" 2>/dev/null || true
