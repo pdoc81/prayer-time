@@ -8,6 +8,8 @@ Subuh, Zohor, Asar, Maghrib and Isyak you get a desktop notification and the
 azan plays. If Radio Malaysia, a browser video or Spotify is playing, it is
 paused for the azan and resumed afterwards.
 
+![Waktu Solat panel: the next prayer in the bar, and today's times](docs/screenshot.png)
+
 ## Features
 
 - **Official JAKIM times** for any e-Solat zone, fetched once a month and
